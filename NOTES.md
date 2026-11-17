@@ -5,8 +5,13 @@ Decisions and open questions live in PROJECT.md (source of truth). This file hol
 ## Current phase
 
 - Phase 0 (preparation): done (commit 416bd19).
-- Phase 1 (sound): flashed (USB, then OTA). Verified by Nikola on the device: test.mp3 audible, Stop works, Volume
-  works (30 is right). Still open: stereo check with an existing soundscape MP3 (decision 18); ask where they are.
+- Phase 1 (sound): done 2026-11-18, confirmed by Nikola. Verified on the device: test.mp3, Stop, Volume (30 is right),
+  stereo "Fire Cracking" decodes and sounds right (decision 18 settled: no conversion needed).
+- Known issue: HTTP streaming over Wi-Fi underruns (mixer stops/starts 6x per minute, gaps 1-5 s) at -74 dBm with
+  8.5 dB TX. Ping is clean. Pipeline pre-buffers only a fraction of a second. Expected to vanish with SD playback
+  (phase 3); if not, try output_power 11/13 dB or moving the device. Waiting for "dalje" before phase 2.
+- Soundscapes are in git-ignored `sounds/` (stereo 44.1 kHz MP3, e.g. "Thunder And Rain.mp3": spaces and title
+  case, which matters for the phase 4 naming rule).
 - Phase 1 design: i2s_audio speaker (stereo, 44.1 kHz) <- mixer `audio_mixer` <- two resamplers <- speaker
   media_player `sound_player` (internal, MP3 pipelines, volume_max 60 %). Controls: number Volume 0-30 (restored,
   /30 to the player), button Stop, binary_sensor Playing; phase 1 test only: text Test URL + button Play test URL.
