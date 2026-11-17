@@ -10,3 +10,119 @@ esp32:
 # Logs go to the COM port (USB-UART bridge on UART0), not the native USB port.
 logger:
   hardware_uart: UART0
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      # Apply the remembered volume; nothing starts playing on boot.
+      - media_player.volume_set:
+          id: sound_player
+          volume: !lambda "return id(sound_volume).state / 30.0;"
+
+# Light power save adds latency and dropouts to audio streaming.
+wifi:
+  power_save_mode: none
+  # Full TX power gave "Auth Expired" on this clone board; lower power is a common fix.
+  output_power: 8.5dB
+
+web_server:
+  port: 80
+  version: 3
+
+i2s_audio:
+  - id: i2s_out
+    i2s_bclk_pin: ${i2s_bclk_pin}
+    i2s_lrclk_pin: ${i2s_lrclk_pin}
+
+speaker:
+  # Stereo out: the MAX98357A mixes (L+R)/2 with SD/GAIN left as shipped.
+  - platform: i2s_audio
+    id: amp_speaker
+    i2s_audio_id: i2s_out
+    dac_type: external
+    i2s_dout_pin: ${i2s_dout_pin}
+    channel: stereo
+    sample_rate: 44100
+    bits_per_sample: 16bit
+
+  # The media player needs separate speakers for its two pipelines.
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: amp_speaker
+    num_channels: 2
+    source_speakers:
+      - id: announcement_mixer_input
+      - id: media_mixer_input
+
+  - platform: resampler
+    id: media_resampler
+    output_speaker: media_mixer_input
+
+  - platform: resampler
+    id: announcement_resampler
+    output_speaker: announcement_mixer_input
+
+media_player:
+  # Internal: Home Assistant only sees the controls below.
+  - platform: speaker
+    id: sound_player
+    name: Media player
+    internal: true
+    # Full scale: ESPHome maps 0-100 % to -49..0 dB, so 60 % was far too quiet (PROJECT.md decision 4).
+    volume_max: 100%
+    media_pipeline:
+      speaker: media_resampler
+      format: MP3
+      num_channels: 2
+      sample_rate: 44100
+    announcement_pipeline:
+      speaker: announcement_resampler
+      format: MP3
+      num_channels: 2
+      sample_rate: 44100
+
+number:
+  # 0-30 like the old device; 30 maps to volume_max.
+  - platform: template
+    id: sound_volume
+    name: Volume
+    min_value: 0
+    max_value: 30
+    step: 1
+    optimistic: true
+    restore_value: true
+    initial_value: 15
+    on_value:
+      - media_player.volume_set:
+          id: sound_player
+          volume: !lambda "return x / 30.0;"
+
+button:
+  - platform: template
+    name: Stop
+    on_press:
+      - media_player.stop: sound_player
+
+  # Phase 1 test only: plays the URL from "Test URL".
+  - platform: template
+    name: Play test URL
+    on_press:
+      - media_player.play_media:
+          id: sound_player
+          media_url: !lambda "return id(test_url).state;"
+
+text:
+  # Phase 1 test only.
+  - platform: template
+    id: test_url
+    name: Test URL
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: "http://192.168.1.92:8000/test.mp3"
+
+binary_sensor:
+  - platform: template
+    name: Playing
+    lambda: "return id(sound_player).state == media_player::MEDIA_PLAYER_STATE_PLAYING;"

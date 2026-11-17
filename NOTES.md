@@ -4,8 +4,21 @@ Decisions and open questions live in PROJECT.md (source of truth). This file hol
 
 ## Current phase
 
-- Phase 0 (preparation): done, `config` passes. Waiting for Nikola's "dalje" before phase 1.
-- Nothing verified on the device yet; nothing flashed.
+- Phase 0 (preparation): done (commit 416bd19).
+- Phase 1 (sound): flashed (USB, then OTA). Verified by Nikola on the device: test.mp3 audible, Stop works, Volume
+  works (30 is right). Still open: stereo check with an existing soundscape MP3 (decision 18); ask where they are.
+- Phase 1 design: i2s_audio speaker (stereo, 44.1 kHz) <- mixer `audio_mixer` <- two resamplers <- speaker
+  media_player `sound_player` (internal, MP3 pipelines, volume_max 60 %). Controls: number Volume 0-30 (restored,
+  /30 to the player), button Stop, binary_sensor Playing; phase 1 test only: text Test URL + button Play test URL.
+  web_server v3 on port 80. wifi power_save_mode none.
+- ESPHome 2026.10 has `media_source`, `speaker_source` and `audio_http` components: look at them in phase 3.
+- Do not use `mixer_speaker` as an id: it clashes with the C++ namespace (compile error).
+- Device IP 192.168.1.114. Wi-Fi only connects with `output_power: 8.5dB` (full power: "Auth Expired", RSSI -76).
+- OTA works: `docker compose run --rm stars upload sleepy-master-v5.yaml --device 192.168.1.114`.
+  /dev/ttyACM0 disappears when the cable is replugged; re-run usbipd attach for USB.
+- Web API needs entity names, e.g. POST /button/Play%20test%20URL/press, /number/Volume/set?value=10.
+- Volume curve: ESPHome maps 0-100 % linearly to -49..0 dB. 60 % = -19.6 dB was far too quiet, so volume_max is
+  100 %; Nikola confirmed Volume 30 (0 dB) is right on 3V3 (2026-11-17). Recheck on 5V in the enclosure.
 
 ## Files
 
@@ -29,12 +42,16 @@ docker compose run --rm stars compile sleepy-master-v5.yaml   # build
 - Board: ESP32-S3 DevKitC-1 clone, N16R8, two USB-C ports labelled COM (CH343) and USB. Has IN-OUT solder pads
   (not bridged), so the 5Vin pin only takes power.
 - Windows sees the COM port as COM11, usbipd BUSID 6-1. To use it from WSL (needs admin once):
-  `usbipd bind --busid 6-1 --force` (USBPcap filter conflict), then `usbipd attach --wsl --busid 6-1`.
+  `usbipd bind --busid 6-1 --force` (USBPcap filter conflict; done 2026-11-17), then from WSL
+  `WSL_UTF8=0 WSLENV=WSL_UTF8 usbipd.exe attach --wsl --busid 6-1` (without the env vars usbipd fails to parse
+  `wsl --list`). The port appears as /dev/ttyACM0.
 - Testing: everything powered from the COM port; amplifier VIN and SD VCC on 3V3.
 - Nikola reports the wiring matches PROJECT.md; not confirmed from photos (row offset unclear).
 - Soundscape MP3s are not in the repo; ask where they are before the stereo check in phase 1.
+- WSL uses NAT networking, so the device cannot reach a server in WSL. Serve test.mp3 from Windows Python instead
+  (Windows LAN IP 192.168.1.92, port 8000); Windows firewall must allow it on the private network.
+- BLUETOOTH.md (subagent research): ESP32-S3 has no Bluetooth Classic, so no A2DP sink; options documented there.
 
 ## Open issues
 
-- `wifi: power_save_mode` resolves to LIGHT; may need NONE for audio streaming (phase 1/3).
 - Flashing always needs Nikola's explicit "yes" each time; first flash over USB (COM).

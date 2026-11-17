@@ -14,8 +14,8 @@ Sedam faza; kriteriji „gotovo kad“ su u sekciji Faze rada.
 
 | Faza | Sažetak | Stanje |
 | --- | --- | --- |
-| 0. Priprema | ESPHome kroz Docker, osnovni yaml za `sleepy-master-v5` (ploča, PSRAM, WiFi, API, OTA, logger) | gotovo: `config` prolazi |
-| 1. Zvuk | pojačalo i zvučnik rade: `test.mp3` s računala svira, rade stop i glasnoća | nije počelo |
+| 0. Priprema | ESPHome kroz Docker, osnovni yaml za `sleepy-master-v5` (ploča, PSRAM, WiFi, API, OTA, logger) | gotovo |
+| 1. Zvuk | pojačalo i zvučnik rade: `test.mp3` s računala svira, rade stop i glasnoća | test.mp3, Stop i glasnoća provjereni na uređaju; čeka provjeru stereo datoteke |
 | 2. SD i upload | kartica se montira, zvukovi se uploadaju iz preglednika i ostaju na kartici | nije počelo |
 | 3. Puštanje s kartice | zvuk svira s kartice bez interneta; isprobavaju se tri puta i bira se jedan | nije počelo |
 | 4. Popis iz datoteka | opcije selecta nastaju iz imena datoteka na kartici, uz Rescan | nije počelo |
@@ -79,7 +79,7 @@ Sedam faza, svaka završava provjerom koju možeš ponoviti sam; sljedeća faza 
 | Faza | Cilj | Gotovo kad |
 | --- | --- | --- |
 | 0. Priprema | ESPHome kroz Docker (Docker Desktop s WSL integracijom, servis `stars` iz docker-compose.yaml), najnoviji image, git repozitorij, `secrets.yaml` izvan gita | `docker compose run --rm stars config sleepy-master-v5.yaml` prolazi bez grešaka |
-| 1. Zvuk | I2S + MAX98357A + media player, test URL-om s računala (`tests/test.mp3`: MP3, 44,1 kHz, mono, 60 s, poslužen s `python3 -m http.server`) | iz web sučelja uređaja čuje se `test.mp3`; rade stop i glasnoća; jedna od postojećih stereo datoteka zvuči ispravno (odluka 18) |
+| 1. Zvuk | I2S + MAX98357A + media player, test URL-om s računala (`tests/test.mp3`: MP3, 44,1 kHz, mono, 60 s, poslužen s `python -m http.server` na Windowsima, jer WSL u NAT načinu nije dostupan s mreže) | iz web sučelja uređaja čuje se `test.mp3`; rade stop i glasnoća; jedna od postojećih stereo datoteka zvuči ispravno (odluka 18) |
 | 2. SD i upload | `sd_file_server` na uređaju | datoteka uploadana iz preglednika ostaje na kartici i nakon restarta |
 | 3. Puštanje s kartice | zvuk s kartice bez interneta i bez HA-a | pjesma svira s kartice kad je router isključen; datoteka svira do kraja bez čujnog prekida, a zatim reprodukcija stane |
 | 4. Popis iz datoteka | `select` čije opcije nastaju iz imena datoteka | nova datoteka se pojavi u popisu; opcija „Thunder and rain“ svira |
@@ -117,7 +117,7 @@ Ovo su odluke donesene prije početka rada; Claude Code ih primjenjuje i ne pita
 | 1 | U kojem formatu držati zvukove? | Samo MP3 (postojeće datoteke: 44,1 kHz stereo, do 10 h, npr. 765 MB za 10 h); WAV nije potreban, ostale ekstenzije se ignoriraju. Kartica mora biti FAT32 |
 | 2 | Kako se imena datoteka pretvaraju u opcije? | Ime datoteke → opcija: „\_“ u razmak, makni ekstenziju, veliko prvo slovo (`thunder_and_rain.wav` → „Thunder and rain“); podmape se ignoriraju |
 | 3 | Kako zaštititi upload? | Upload se sada ne štiti. Kasnije dolazi web aplikacija (upravljanje datotekama i statistika pokretanja po zvuku), pa firmware ostavlja mjesta za brojanje pokretanja. Imena datoteka na kartici su izvor istine za opcije |
-| 4 | Koji limit glasnoće? | Najviše 60 % digitalne glasnoće (konstanta u kodu, mijenja se nakon testiranja) |
+| 4 | Koji limit glasnoće? | ESPHome glasnoću 0–100 % pretvara linearno u -49…0 dB, pa je 60 % (-19,6 dB) bilo pretiho. Nakon testiranja (17. 11. 2026., pojačalo na 3V3): `volume_max` 100 %, Volume 30 = 0 dB je najglasnije i Nikoli odgovara. U kućištu (pojačalo na 5 V) bit će oko 3–4 dB glasnije; tada ponovno provjeriti i po potrebi smanjiti `volume_max` |
 | 5 | Što pri paljenju uređaja? | Nakon paljenja, ispada struje, WiFi-ja ili interneta uređaj miruje (ne svira) dok ga korisnik ne pokrene; zadnja glasnoća se pamti. Ako WiFi ispadne usred reprodukcije, svira do kraja datoteke (zvuk je na kartici) |
 | 6 | Gdje radi Claude Code? | Postojeći repozitorij starrySky i njegova struktura direktorija; ažurirati ESPHome; novi yaml `sleepy-master-v5.yaml`; koristiti postojeći `secrets.yaml` (u `.gitignore`) |
 | 7 | Smije li flashati? | Claude Code smije flashati, ali prije SVAKOG flashanja pita i čeka tvoju potvrdu (odobrenje ne vrijedi za sljedeće). Prvo flashanje mora biti USB (priključak COM na ploči) (prazna ploča nema ESPHome firmware s OTA-om), kasnije OTA zaporkom iz `secrets.yaml`; USB treba i ako novi firmware ne uspije doći na WiFi |
@@ -191,7 +191,7 @@ ODLUKE (donesene, ne pitaj ponovno)
 - Zvukovi su MP3 (postojeće datoteke 44,1 kHz stereo, do 10 h); podrži samo MP3, ostale ekstenzije ignoriraj. Bez ponavljanja: kad datoteka završi, završi i reprodukcija.
 - Dashboard i HA se ne diraju dok uređaj ne proradi; imena opcija izlaze iz imena datoteka, pa se dashboard prilagođava na kraju (faza 5), uz moje odobrenje.
 - Ime datoteke u opciju: "_" u razmak, makni ekstenziju, veliko prvo slovo (thunder_and_rain.mp3 -> "Thunder and rain").
-- Najviša glasnoća 60 %. Nakon paljenja, ispada struje, WiFi-ja ili interneta uređaj miruje (ne svira) dok ga korisnik ne pokrene.
+- Najviša glasnoća: Volume 30 = puna digitalna glasnoća (odluka 4). Nakon paljenja, ispada struje, WiFi-ja ili interneta uređaj miruje (ne svira) dok ga korisnik ne pokrene.
 - Popis zvukova: uređaj sam skenira karticu pri paljenju, nakon uploada/brisanja, pri izvadi/umetanju kartice i tipkom "Rescan"; ako se popis promijenio, a ne svira, restart je dopušten. Provjeri na uređaju propagira li HA nove opcije selecta bez restarta.
 - Iteraciju proglasava gotovom samo Nikola izjavom "završili smo s ovom iteracijom projekta"; ti to ne tvrdi sam.
 - Bez timera isključivanja. Ako WiFi/internet ispadne usred reprodukcije, svira do kraja datoteke.
