@@ -1,0 +1,12 @@
+packages:
+  device: !include sleepy-master-v5/config.yaml
+  common: !include base/common.yaml
+
+# base/common.yaml selects Arduino for the older devices; this one needs ESP-IDF.
+esp32:
+  framework:
+    type: esp-idf
+
+# Logs go to the COM port (USB-UART bridge on UART0), not the native USB port.
+logger:
+  hardware_uart: UART0
