@@ -9,3 +9,4 @@ secrets.yaml
 
 # ESPHome Device Builder state (contains a peer link key)
 .device-*
+__pycache__/

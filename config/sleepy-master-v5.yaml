@@ -6,6 +6,27 @@ packages:
 esp32:
   framework:
     type: esp-idf
+    # File access on the SD card (see esphome_sd_card README).
+    advanced:
+      include_builtin_idf_components: ["fatfs", "spiffs"]
+      disable_vfs_support_termios: false
+      disable_vfs_support_select: false
+      disable_vfs_support_dir: false
+    sdkconfig_options:
+      # Long file names, e.g. "Thunder And Rain.mp3".
+      CONFIG_FATFS_LFN_STACK: "y"
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/n-serrette/esphome_sd_card
+      ref: 889073e052275aeb9e826b697efe3bbbe09f935d
+    components: [sd_mmc_card]
+  # Local copy of sd_file_server from the same commit, patched for ESPHome 2026.10.
+  - source:
+      type: local
+      path: components
+    components: [sd_file_server]
 
 # Logs go to the COM port (USB-UART bridge on UART0), not the native USB port.
 logger:
@@ -126,3 +147,39 @@ binary_sensor:
   - platform: template
     name: Playing
     lambda: "return id(sound_player).state == media_player::MEDIA_PLAYER_STATE_PLAYING;"
+
+# The microSD module has no level shifter, so 1-bit SDMMC works on its SPI pins.
+# Never format on mount failure: the card holds the sounds.
+sd_mmc_card:
+  id: sd_card
+  mode_1bit: true
+  clk_pin: ${sd_clk_pin}
+  cmd_pin: ${sd_cmd_pin}
+  data0_pin: ${sd_d0_pin}
+  data3_pin: ${sd_d3_pin}
+
+# Browser access at /file. Upload is not protected for now (PROJECT.md decision 3).
+sd_file_server:
+  id: file_server
+  url_prefix: file
+  root_path: "/"
+  enable_upload: true
+  enable_deletion: true
+  # Download reads the whole file into RAM, so a sound file would crash the device.
+  enable_download: false
+
+sensor:
+  - platform: sd_mmc_card
+    type: total_space
+    name: SD card total space
+    entity_category: diagnostic
+  - platform: sd_mmc_card
+    type: free_space
+    name: SD card free space
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: sd_mmc_card
+    sd_card_type:
+      name: SD card type
+      entity_category: diagnostic
