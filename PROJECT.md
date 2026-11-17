@@ -8,6 +8,20 @@ Ovaj dokument opisuje kako spojiti ESP32-S3, MAX98357A pojačalo, zvučnik i SD 
 
 Ovako izgleda spajanje na breadboardu: A) za testiranje, kad sve ide s USB-C (COM) i pojačalo je na 3V3; B) u kućištu, kad novi USB konektor daje 5 V pinu 5Vin i pojačalu. Točni pinovi su u tablici „Pinovi“ ispod.
 
+## Faze ukratko
+
+Sedam faza; kriteriji „gotovo kad“ su u sekciji Faze rada.
+
+| Faza | Sažetak | Stanje |
+| --- | --- | --- |
+| 0. Priprema | ESPHome kroz Docker, osnovni yaml za `sleepy-master-v5` (ploča, PSRAM, WiFi, API, OTA, logger) | gotovo: `config` prolazi |
+| 1. Zvuk | pojačalo i zvučnik rade: `test.mp3` s računala svira, rade stop i glasnoća | nije počelo |
+| 2. SD i upload | kartica se montira, zvukovi se uploadaju iz preglednika i ostaju na kartici | nije počelo |
+| 3. Puštanje s kartice | zvuk svira s kartice bez interneta; isprobavaju se tri puta i bira se jedan | nije počelo |
+| 4. Popis iz datoteka | opcije selecta nastaju iz imena datoteka na kartici, uz Rescan | nije počelo |
+| 5. Home Assistant | dashboard i skripte se preusmjeravaju na nove entitete (uz odobrenje) | nije počelo |
+| 6. Sigurnost rada | limit glasnoće, uređaj ne svira sam pri paljenju, povratak na stari uređaj | nije počelo |
+
 ## Pregled spajanja
 
 ![Spajanje: ESP32-S3, pojačalo, SD čitač, zvučnik](images/wiring-overview.png)
