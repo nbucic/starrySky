@@ -1,0 +1,116 @@
+# Phase 3 path C test only (PROJECT.md decision 16): ESP32-audioI2S on the Arduino framework.
+# Same node name as sleepy-master-v5.yaml, so flashing this REPLACES the main firmware.
+# Flash sleepy-master-v5.yaml again to go back. No /file server and no HTTP playback here.
+packages:
+  device: !include sleepy-master-v5/config.yaml
+  common: !include base/common.yaml
+
+# base/common.yaml selects Arduino, which ESP32-audioI2S needs.
+esp32:
+  framework:
+    advanced:
+      # SD_MMC needs FAT and file/directory access (Arduino FS calls rmdir, opendir, ...).
+      disable_fatfs: false
+      disable_vfs_support_termios: false
+      disable_vfs_support_select: false
+      disable_vfs_support_dir: false
+    sdkconfig_options:
+      # Long file names, e.g. "Sailor Vee.mp3".
+      CONFIG_FATFS_LFN_STACK: "y"
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [audio_i2s_c]
+
+logger:
+  hardware_uart: UART0
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - lambda: "id(player_c).set_volume((uint8_t) id(sound_volume).state);"
+
+wifi:
+  power_save_mode: none
+  output_power: 8.5dB
+
+web_server:
+  port: 80
+  version: 3
+  # No firmware upload from the web page (/update has no key); OTA only via the encrypted esphome platform.
+  ota: false
+
+audio_i2s_c:
+  id: player_c
+  bclk_pin: ${i2s_bclk_pin}
+  lrclk_pin: ${i2s_lrclk_pin}
+  dout_pin: ${i2s_dout_pin}
+  sd_clk_pin: ${sd_clk_pin}
+  sd_cmd_pin: ${sd_cmd_pin}
+  sd_d0_pin: ${sd_d0_pin}
+  sd_d3_pin: ${sd_d3_pin}
+
+# Same entity names as the main firmware.
+number:
+  - platform: template
+    id: sound_volume
+    name: Volume
+    min_value: 0
+    max_value: 30
+    step: 1
+    optimistic: true
+    restore_value: true
+    initial_value: 15
+    on_value:
+      - lambda: "id(player_c).set_volume((uint8_t) x);"
+
+button:
+  - platform: template
+    name: Stop
+    on_press:
+      - lambda: "id(player_c).stop();"
+
+  - platform: template
+    name: Play test file
+    on_press:
+      - lambda: "id(player_c).play(id(test_file).state);"
+
+  - platform: template
+    name: Wi-Fi off 60 s
+    on_press:
+      - wifi.disable:
+      - delay: 60s
+      - wifi.enable:
+
+text:
+  - platform: template
+    id: test_file
+    name: Test file
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: "Fire Cracking.mp3"
+
+binary_sensor:
+  - platform: template
+    name: Playing
+    lambda: "return id(player_c).is_playing();"
+
+  # BOOT button stops playback; works without Wi-Fi.
+  - platform: gpio
+    id: boot_button
+    internal: true
+    pin:
+      number: ${boot_button_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 50ms
+    on_press:
+      - lambda: "id(player_c).stop();"

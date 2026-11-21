@@ -274,4 +274,42 @@
 <path d="M1100 1099 H1130" fill="none" stroke="#111" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="40" y="1172" font-size="17" text-anchor="start" fill="#555">Crvena = 5V, žuta = 3V3, crna = masa; svaka signalna žica ima svoju boju. SD čitač se uvijek napaja s 3V3; pull-up otpornici su već na modulu.</text>
 <text x="40" y="1194" font-size="17" text-anchor="start" fill="#555">A: pin 5Vin ostaje slobodan (samo prima napajanje), pojačalo na 3V3 svira tiše. B: dok je USB konektor spojen, USB-C COM samo za flashanje.</text>
+<g id="caps-A">
+<path d="M355 385 H440" fill="none" stroke="#f2b01e" stroke-width="4" stroke-linecap="round"/>
+<circle cx="355" cy="385" r="6" fill="#f2b01e"/>
+<path d="M390 385 V408" fill="none" stroke="#f2b01e" stroke-width="4" stroke-linecap="round"/>
+<path d="M376 408 H404" stroke="#111" stroke-width="4"/>
+<path d="M376 423 Q390 413 404 423" fill="none" stroke="#111" stroke-width="4"/>
+<text x="373" y="404" font-size="16" text-anchor="end" fill="#111">+</text>
+<path d="M390 419 V529" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+<circle cx="390" cy="529" r="6" fill="#111"/>
+<text x="396" y="452" font-size="15" text-anchor="start" fill="#111" font-weight="700">C1</text>
+<path d="M440 385 V408" fill="none" stroke="#f2b01e" stroke-width="4" stroke-linecap="round"/>
+<path d="M426 408 H454" stroke="#111" stroke-width="4"/>
+<path d="M426 418 H454" stroke="#111" stroke-width="4"/>
+<path d="M440 418 V529" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+<circle cx="440" cy="529" r="6" fill="#111"/>
+<text x="446" y="452" font-size="15" text-anchor="start" fill="#111" font-weight="700">C2</text>
+<text x="368" y="334" font-size="14" text-anchor="start" fill="#111">C1 470 µF/16 V</text>
+<text x="368" y="352" font-size="14" text-anchor="start" fill="#111">C2 100 nF</text>
+</g>
+<g id="caps-B">
+<path d="M355 955 H440" fill="none" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<circle cx="355" cy="955" r="6" fill="#d64545"/>
+<path d="M390 955 V978" fill="none" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M376 978 H404" stroke="#111" stroke-width="4"/>
+<path d="M376 993 Q390 983 404 993" fill="none" stroke="#111" stroke-width="4"/>
+<text x="373" y="974" font-size="16" text-anchor="end" fill="#111">+</text>
+<path d="M390 989 V1099" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+<circle cx="390" cy="1099" r="6" fill="#111"/>
+<text x="396" y="1022" font-size="15" text-anchor="start" fill="#111" font-weight="700">C1</text>
+<path d="M440 955 V978" fill="none" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M426 978 H454" stroke="#111" stroke-width="4"/>
+<path d="M426 988 H454" stroke="#111" stroke-width="4"/>
+<path d="M440 988 V1099" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+<circle cx="440" cy="1099" r="6" fill="#111"/>
+<text x="446" y="1022" font-size="15" text-anchor="start" fill="#111" font-weight="700">C2</text>
+<text x="368" y="904" font-size="14" text-anchor="start" fill="#111">C1 470 µF/16 V</text>
+<text x="368" y="922" font-size="14" text-anchor="start" fill="#111">C2 100 nF</text>
+</g>
 </svg>

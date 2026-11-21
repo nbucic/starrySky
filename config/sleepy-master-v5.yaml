@@ -26,7 +26,7 @@ external_components:
   - source:
       type: local
       path: components
-    components: [sd_file_server]
+    components: [sd_file_server, sd_audio]
 
 # Logs go to the COM port (USB-UART bridge on UART0), not the native USB port.
 logger:
@@ -50,6 +50,10 @@ wifi:
 web_server:
   port: 80
   version: 3
+  # No firmware upload from the web page (/update has no key); OTA only via the encrypted esphome platform.
+  ota: false
+  # Adds a "SD card files" link to /file (sd_file_server) on the page.
+  js_include: sleepy-master-v5/files_link.js
 
 i2s_audio:
   - id: i2s_out
@@ -67,26 +71,20 @@ speaker:
     sample_rate: 44100
     bits_per_sample: 16bit
 
-  # The media player needs separate speakers for its two pipelines.
-  - platform: mixer
-    id: audio_mixer
-    output_speaker: amp_speaker
-    num_channels: 2
-    source_speakers:
-      - id: announcement_mixer_input
-      - id: media_mixer_input
-
+  # Files may come at other sample rates; the resampler converts them to 44.1 kHz.
   - platform: resampler
     id: media_resampler
-    output_speaker: media_mixer_input
+    output_speaker: amp_speaker
 
-  - platform: resampler
-    id: announcement_resampler
-    output_speaker: announcement_mixer_input
+# Sound comes only from the SD card (PROJECT.md decision 16: path B).
+media_source:
+  # Own component, reads and decodes files straight from the card (sd://name.mp3).
+  - platform: sd_audio
+    id: sd_source
 
 media_player:
   # Internal: Home Assistant only sees the controls below.
-  - platform: speaker
+  - platform: speaker_source
     id: sound_player
     name: Media player
     internal: true
@@ -94,11 +92,7 @@ media_player:
     volume_max: 100%
     media_pipeline:
       speaker: media_resampler
-      format: MP3
-      num_channels: 2
-      sample_rate: 44100
-    announcement_pipeline:
-      speaker: announcement_resampler
+      sources: [sd_source]
       format: MP3
       num_channels: 2
       sample_rate: 44100
@@ -125,28 +119,52 @@ button:
     on_press:
       - media_player.stop: sound_player
 
-  # Phase 1 test only: plays the URL from "Test URL".
+  # Phase 3 test only: plays without the network. Turns Wi-Fi off for 60 s, then back on.
   - platform: template
-    name: Play test URL
+    name: Wi-Fi off 60 s
+    on_press:
+      - wifi.disable:
+      - delay: 60s
+      - wifi.enable:
+
+  # Phase 3 test only: plays the file named in "Test file" from the SD card.
+  - platform: template
+    name: Play test file
     on_press:
       - media_player.play_media:
           id: sound_player
-          media_url: !lambda "return id(test_url).state;"
+          media_url: !lambda 'return "sd://" + id(test_file).state;'
 
 text:
-  # Phase 1 test only.
+  # Phase 3 test only.
   - platform: template
-    id: test_url
-    name: Test URL
+    id: test_file
+    name: Test file
     mode: text
     optimistic: true
     restore_value: true
-    initial_value: "http://192.168.1.92:8000/test.mp3"
+    initial_value: "Fire Cracking.mp3"
 
 binary_sensor:
   - platform: template
     name: Playing
     lambda: "return id(sound_player).state == media_player::MEDIA_PLAYER_STATE_PLAYING;"
+
+  # BOOT button on the board stops playback; works without Wi-Fi.
+  - platform: gpio
+    id: boot_button
+    internal: true
+    pin:
+      number: ${boot_button_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 50ms
+    on_press:
+      - media_player.stop: sound_player
 
 # The microSD module has no level shifter, so 1-bit SDMMC works on its SPI pins.
 # Never format on mount failure: the card holds the sounds.
@@ -165,8 +183,8 @@ sd_file_server:
   root_path: "/"
   enable_upload: true
   enable_deletion: true
-  # Download reads the whole file into RAM, so a sound file would crash the device.
-  enable_download: false
+  # Download streams in 4 KB chunks (local patch).
+  enable_download: true
 
 sensor:
   - platform: sd_mmc_card

@@ -1,13 +1,24 @@
 #include "sd_file_server.h"
+#include <cctype>
 #include <map>
 #include "esphome/core/log.h"
 #include "esphome/components/network/util.h"
 #include "esphome/core/helpers.h"
 
+#ifdef USE_ESP_IDF
+#include <cstdio>
+#include <esp_http_server.h>
+#endif
+
 namespace esphome {
 namespace sd_file_server {
 
 static const char *TAG = "sd_file_server";
+
+#ifdef USE_ESP_IDF
+// Download chunk size: 4 KB keeps the httpd task light.
+static const size_t DOWNLOAD_CHUNK_SIZE = 4096;
+#endif
 
 // ESPHome 2026.10 replaced AsyncWebServerRequest::url() with url_to(buffer).
 static std::string request_url(AsyncWebServerRequest *request) {
@@ -47,6 +58,12 @@ void SDFileServer::handleRequest(AsyncWebServerRequest *request) {
       this->handle_delete(request);
       return;
     }
+    // Local patch: the ESP-IDF web server only accepts GET/POST/OPTIONS (DELETE gets 405),
+    // so the page deletes with POST <file>?action=delete.
+    if (request->method() == HTTP_POST && request->arg("action") == "delete") {
+      this->handle_delete(request);
+      return;
+    }
   }
 }
 
@@ -73,7 +90,8 @@ void SDFileServer::handleUpload(AsyncWebServerRequest *request, const std::strin
   }
   this->sd_mmc_card_->append_file(Path::join(path, file_name).c_str(), data, len);
   if (final) {
-    auto response = request->beginResponse(201, "text/html", "upload success");
+    // 200, not 201: web_server_idf only maps a few status codes and sends any other code as 500.
+    auto response = request->beginResponse(200, "text/html", "upload success");
     response->addHeader("Connection", "close");
     request->send(response);
     return;
@@ -132,6 +150,15 @@ void SDFileServer::write_row(AsyncResponseStream *response, sd_mmc_card::FileInf
   }
   response->print("</td><td><div class=\"file-actions\">");
   if (!info.is_directory) {
+    // Local patch: Play button for MP3 files (see play_file in handle_index).
+    std::string lower = file_name;
+    for (auto &c : lower)
+      c = std::tolower(static_cast<unsigned char>(c));
+    if (lower.size() > 4 && lower.compare(lower.size() - 4, 4, ".mp3") == 0) {
+      response->print("<button onClick=\"play_file('");
+      response->print(Path::remove_root_path(info.path, this->root_path_).c_str());
+      response->print("')\">Play</button>");
+    }
     if (this->download_enabled_) {
       response->print("<button onClick=\"download_file('");
       response->print(uri.c_str());
@@ -304,7 +331,16 @@ void SDFileServer::handle_index(AsyncWebServerRequest *request, std::string cons
 
   response->print("</tbody></table>"
                     "<script>"
-                    "function delete_file(path) {fetch(path, {method: \"DELETE\"});}"
+                    "function delete_file(path) {fetch(path + \"?action=delete\", {method: \"POST\", body: \"\"}).then(r => { if (r.ok) location.reload(); else r.text().then(t => alert(\"Delete failed: \" + t)); });}"
+                    // Local patch: plays a card file through the device's "Test file" text and
+                    // "Play test file" button (entity names from sleepy-master-v5.yaml).
+                    "function play_file(name) {"
+                    "name = name.replace(/^\\/+/, '');"
+                    "const post = (url) => fetch(url, {method: 'POST', body: ''});"
+                    "post('/text/Test%20file/set?value=' + encodeURIComponent(name))"
+                    ".then(() => post('/button/Play%20test%20file/press'))"
+                    ".catch(console.error);"
+                    "}"
                     "function download_file(path, filename) {"
                     "fetch(path).then(response => response.blob())"
                     ".then(blob => {"
@@ -326,19 +362,59 @@ void SDFileServer::handle_download(AsyncWebServerRequest *request, std::string c
     return;
   }
 
+#ifdef USE_ESP_IDF
+  // Stream the file in small chunks: sound files are far larger than free RAM.
+  if (path.find("..") != std::string::npos) {
+    request->send(400, "application/json", "{ \"error\": \"invalid path\" }");
+    return;
+  }
+  std::string full_path = "/sdcard" + path;
+  FILE *file = fopen(full_path.c_str(), "rb");
+  if (file == nullptr) {
+    request->send(404, "application/json", "{ \"error\": \"failed to read file\" }");
+    return;
+  }
+  // The httpd task has a small stack, so the buffer lives on the heap.
+  RAMAllocator<char> allocator;
+  char *buffer = allocator.allocate(DOWNLOAD_CHUNK_SIZE);
+  if (buffer == nullptr) {
+    fclose(file);
+    request->send(500, "application/json", "{ \"error\": \"out of memory\" }");
+    return;
+  }
+  httpd_req_t *req = *request;
+  std::string mime = Path::mime_type(path);
+  httpd_resp_set_status(req, "200 OK");
+  httpd_resp_set_type(req, mime.c_str());
+  size_t total = 0;
+  bool ok = true;
+  size_t len;
+  while ((len = fread(buffer, 1, DOWNLOAD_CHUNK_SIZE, file)) > 0) {
+    // Blocks while the client is slow; audio_http reads only as fast as it plays.
+    if (httpd_resp_send_chunk(req, buffer, len) != ESP_OK) {
+      ok = false;
+      break;
+    }
+    total += len;
+  }
+  fclose(file);
+  allocator.deallocate(buffer, DOWNLOAD_CHUNK_SIZE);
+  if (ok) {
+    httpd_resp_send_chunk(req, nullptr, 0);
+    ESP_LOGD(TAG, "Sent %s (%u bytes)", path.c_str(), (unsigned) total);
+  } else {
+    ESP_LOGD(TAG, "Client closed %s after %u bytes", path.c_str(), (unsigned) total);
+  }
+#else
   auto file = this->sd_mmc_card_->read_file(path);
   if (file.size() == 0) {
     request->send(401, "application/json", "{ \"error\": \"failed to read file\" }");
     return;
   }
-#ifdef USE_ESP_IDF
-  auto *response = request->beginResponse(200, Path::mime_type(path).c_str(), file.data(), file.size());
-#else
   auto *response = request->beginResponseStream(Path::mime_type(path).c_str());
   response->print(std::string(file.begin(), file.end()).c_str());
-#endif
-
   request->send(response);
+#endif
 }
 
 void SDFileServer::handle_delete(AsyncWebServerRequest *request) {
