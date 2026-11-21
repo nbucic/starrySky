@@ -32,7 +32,7 @@ Osam faza; kriteriji „gotovo kad“ su u sekciji Faze rada.
 | 1. Zvuk | pojačalo i zvučnik rade: `test.mp3` s računala svira, rade stop i glasnoća | gotovo (18. 11. 2026.): test.mp3, Stop, glasnoća i stereo „Fire Cracking“ provjereni na uređaju; streaming preko WiFi-ja (-74 dBm) ima prekide od 1–5 s, rješava se u fazi 3 (SD) |
 | 2. SD i upload | kartica se montira, zvukovi se uploadaju iz preglednika i ostaju na kartici | gotovo uz napomenu (18. 11. 2026.): kartica radi u SDMMC 1-bit, popis i upload rade (sporo, ~14 KB/s); upload, restart i brisanje ponovno testirati uz dobar WiFi |
 | 3. Puštanje s kartice | zvuk svira s kartice bez interneta; isprobavaju se tri puta i bira se jedan | gotovo (21. 11. 2026.): izabran put B (odluka 16); svira bez Wi-Fi-ja, do kraja pa stane; C1/C2 riješili flicker; I2S na IO16/17/18 |
-| 4. Popis iz datoteka | opcije selecta nastaju iz imena datoteka na kartici, uz Rescan | nije počelo |
+| 4. Popis iz datoteka | opcije selecta nastaju iz imena datoteka na kartici, uz Rescan | gotovo (21. 11. 2026.): select „Sound“ (komponenta sound_select), Rescan, ponovno čitanje nakon uploada/brisanja na /file i restart kad se popis promijeni; Play i Stop na /file; kartica nema pin za detekciju |
 | 5. Home Assistant | dashboard i skripte se preusmjeravaju na nove entitete (uz odobrenje) | nije počelo |
 | 6. Sigurnost rada | limit glasnoće, uređaj ne svira sam pri paljenju, povratak na stari uređaj | nije počelo |
 | 7. Raspored i montaža | raspored modula na pločici 30×38 rupa (raster 2,54 mm, oko 76×97 mm; početna veličina, vjerojatno manja) s što manje žica; USB i ostali priključci okrenuti prema van | nije počelo |

@@ -1,5 +1,6 @@
 #pragma once
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "../sd_mmc_card/sd_mmc_card.h"
 
@@ -23,6 +24,8 @@ class SDFileServer : public Component, public AsyncWebHandler {
   void set_deletion_enabled(bool);
   void set_download_enabled(bool);
   void set_upload_enabled(bool);
+  /// Local patch: called after a file is uploaded or deleted (from the web server task; keep it short).
+  template<typename F> void add_on_change_callback(F &&callback) { this->change_callback_.add(std::forward<F>(callback)); }
 
  protected:
   web_server_base::WebServerBase *base_;
@@ -33,6 +36,7 @@ class SDFileServer : public Component, public AsyncWebHandler {
   bool deletion_enabled_;
   bool download_enabled_;
   bool upload_enabled_;
+  CallbackManager<void()> change_callback_;
 
   std::string build_prefix() const;
   std::string extract_path_from_url(std::string const &) const;

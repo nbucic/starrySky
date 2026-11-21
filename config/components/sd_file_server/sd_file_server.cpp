@@ -94,6 +94,7 @@ void SDFileServer::handleUpload(AsyncWebServerRequest *request, const std::strin
     auto response = request->beginResponse(200, "text/html", "upload success");
     response->addHeader("Connection", "close");
     request->send(response);
+    this->change_callback_.call();
     return;
   }
 }
@@ -294,6 +295,7 @@ void SDFileServer::handle_index(AsyncWebServerRequest *request, std::string cons
   <div class="container">
     <div class="header-actions">
       <h1>SD Card Files</h1>
+      <button onclick="stop_playback();">Stop</button>
       <button onclick="window.location.href='/'">Go to web server</button>
     </div>
     <div class="breadcrumb">
@@ -332,13 +334,16 @@ void SDFileServer::handle_index(AsyncWebServerRequest *request, std::string cons
   response->print("</tbody></table>"
                     "<script>"
                     "function delete_file(path) {fetch(path + \"?action=delete\", {method: \"POST\", body: \"\"}).then(r => { if (r.ok) location.reload(); else r.text().then(t => alert(\"Delete failed: \" + t)); });}"
-                    // Local patch: plays a card file through the device's "Test file" text and
-                    // "Play test file" button (entity names from sleepy-master-v5.yaml).
+                    // Local patch: plays a card file by selecting its option in the "Sound" select
+                    // (sound_select: "_" to space, no extension, first letter upper case).
+                    "function stop_playback() {fetch('/button/Stop/press', {method: 'POST', body: ''});}"
                     "function play_file(name) {"
                     "name = name.replace(/^\\/+/, '');"
-                    "const post = (url) => fetch(url, {method: 'POST', body: ''});"
-                    "post('/text/Test%20file/set?value=' + encodeURIComponent(name))"
-                    ".then(() => post('/button/Play%20test%20file/press'))"
+                    "if (name.includes('/')) { alert('Only files in the card root are in the sound list.'); return; }"
+                    "let option = name.replace(/\\.[^.]*$/, '').replace(/_/g, ' ');"
+                    "option = option.charAt(0).toUpperCase() + option.slice(1);"
+                    "fetch('/select/Sound/set?option=' + encodeURIComponent(option), {method: 'POST', body: ''})"
+                    ".then(r => { if (!r.ok) alert('Not in the sound list yet: ' + option + ' (press Rescan)'); })"
                     ".catch(console.error);"
                     "}"
                     "function download_file(path, filename) {"
@@ -430,6 +435,7 @@ void SDFileServer::handle_delete(AsyncWebServerRequest *request) {
   }
   if (this->sd_mmc_card_->delete_file(path)) {
     request->send(204, "application/json", "{}");
+    this->change_callback_.call();
     return;
   }
   request->send(401, "application/json", "{ \"error\": \"failed to delete file\" }");

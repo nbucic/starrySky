@@ -26,7 +26,7 @@ external_components:
   - source:
       type: local
       path: components
-    components: [sd_file_server, sd_audio]
+    components: [sd_file_server, sd_audio, sound_select]
 
 # Logs go to the COM port (USB-UART bridge on UART0), not the native USB port.
 logger:
@@ -119,36 +119,44 @@ button:
     on_press:
       - media_player.stop: sound_player
 
-  # Phase 3 test only: plays without the network. Turns Wi-Fi off for 60 s, then back on.
+  # Reads the sound list from the card again (also done at boot and after upload/delete on /file).
   - platform: template
-    name: Wi-Fi off 60 s
+    name: Rescan
+    icon: mdi:refresh
     on_press:
-      - wifi.disable:
-      - delay: 60s
-      - wifi.enable:
+      - lambda: id(sound).request_rescan();
 
-  # Phase 3 test only: plays the file named in "Test file" from the SD card.
-  - platform: template
-    name: Play test file
-    on_press:
-      - media_player.play_media:
-          id: sound_player
-          media_url: !lambda 'return "sd://" + id(test_file).state;'
-
-text:
-  # Phase 3 test only.
-  - platform: template
-    id: test_file
-    name: Test file
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: "Fire Cracking.mp3"
+select:
+  # Sound list from the MP3 files on the card (PROJECT.md decision 2); "Choose soundscape" = nothing plays.
+  - platform: sound_select
+    id: sound
+    name: Sound
+    file_server_id: file_server
+    on_value:
+      - if:
+          condition:
+            lambda: "return i == 0;"
+          then:
+            - media_player.stop: sound_player
+          else:
+            - media_player.play_media:
+                id: sound_player
+                media_url: !lambda 'return "sd://" + id(sound).media_path_at(i);'
 
 binary_sensor:
   - platform: template
+    id: playing
     name: Playing
     lambda: "return id(sound_player).state == media_player::MEDIA_PLAYER_STATE_PLAYING;"
+    # When a sound ends or is stopped, "Sound" goes back to "Choose soundscape". The delay skips the short
+    # gap while switching from one sound to another.
+    on_release:
+      - delay: 2s
+      - if:
+          condition:
+            lambda: "return !id(playing).state && id(sound).active_index().value_or(0) != 0;"
+          then:
+            - lambda: id(sound).publish_state((size_t) 0);
 
   # BOOT button on the board stops playback; works without Wi-Fi.
   - platform: gpio
