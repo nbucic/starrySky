@@ -144,6 +144,10 @@ select:
                 media_url: !lambda 'return "sd://" + id(sound).media_path_at(i);'
 
 binary_sensor:
+  # Connection to Home Assistant (PROJECT.md decision 20).
+  - platform: status
+    name: Status
+
   - platform: template
     id: playing
     name: Playing
@@ -199,10 +203,21 @@ sensor:
     type: total_space
     name: SD card total space
     entity_category: diagnostic
+    # Shown in GB; with data_size Home Assistant can also show MB.
+    device_class: data_size
+    unit_of_measurement: GB
+    accuracy_decimals: 2
+    filters:
+      - multiply: 1.0e-9
   - platform: sd_mmc_card
     type: free_space
     name: SD card free space
     entity_category: diagnostic
+    device_class: data_size
+    unit_of_measurement: GB
+    accuracy_decimals: 2
+    filters:
+      - multiply: 1.0e-9
 
 text_sensor:
   - platform: sd_mmc_card

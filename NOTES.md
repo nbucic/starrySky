@@ -6,16 +6,17 @@ Decisions and open questions live in PROJECT.md (source of truth). This file hol
 
 - Phase 0 (preparation): done (commit 416bd19). Phase 1 (sound): done 2026-11-18, confirmed by Nikola. Verified on the device: test.mp3, Stop, Volume (30 is right),
   stereo "Fire Cracking" decodes and sounds right (decision 18 settled: no conversion needed).
-- Phase 2 (SD + upload): accepted 2026-11-18 (TODO near router: upload speed, power cycle). Card mounts in 1-bit SDMMC (SDHC, 7.9 GB), /file lists the files.
-  Upload works but slowly: 0.9 MB in 71 s (~14 KB/s), and the server answers HTTP 500 with body "upload success"
-  (file is complete, 938.41 KB). Large files must be copied on the PC (decision 19). Upload code opens and appends
-  the file per chunk; keeping it open would be the first speed fix.
+- Phase 2 (SD + upload): accepted 2026-11-18. 1-bit SDMMC, SDHC 7.9 GB. Upload ~14 KB/s in phase 2, ~25-45 KB/s
+  on 2026-11-21; large files are copied on the PC (decision 19). TODO near router: power cycle test.
 - Phase 3 (play from SD): DONE 2026-11-21 (Nikola), path B. Phase 4 DONE 2026-11-21 (Nikola): own component
   config/components/sound_select (select "Sound", Rescan button, rescan after /file upload/delete via a
   sd_file_server change callback, restart on list change when idle). Flashed 2026-11-21; by API: options OK, select plays, Stop/end resets to
   "Choose soundscape", upload/delete -> rescan + restart. 1st curl upload crashed httpd (null recv), 2 retries OK.
   No card-detect pin. Nikola: Fire Cracking via "Sound" plays (by ear). Test entities removed,
-  /file Play selects "Sound", /file has Stop (flashed 2026-11-21; Play/Stop on /file work, Nikola). HA restart need: check in phase 5. Player is now `speaker_source` (media_player
+  /file Play selects "Sound", /file has Stop (flashed 2026-11-21; Play/Stop on /file work, Nikola).
+- Phase 5 DONE 2026-11-21 (Nikola): device added to HA by Nikola (IDs office_sleep_assistant_*). HA API via git-ignored
+  .ha.env (HA_URL, HA_TOKEN; never print). SD sensors in GB (data_size) + Status, flashed. Dashboard "Spavanje"
+  (/dashboard-spavanje, admin only, view visible to Nikola) created 2026-11-21; copy in homeassistant/. Works (Nikola). HA restart need: check in phase 5. Player is now `speaker_source` (media_player
   `sound_player`) with sources `sd_source` (path B, own component config/components/sd_audio, URI
   `sd://Name.mp3`) and `http_source` (audio_http, path A + test URLs); mixer and 2nd resampler removed.
   Test-only entities: "Test file" + "Play test file", "Wi-Fi off 60 s".
@@ -65,8 +66,7 @@ Decisions and open questions live in PROJECT.md (source of truth). This file hol
   e.g. POST /button/Stop/press, /number/Volume/set?value=10 (needs Content-Length: 0).
 - Don't use `mixer_speaker` as an id (C++ namespace clash). Device IP 192.168.1.114. Wi-Fi only connects with `output_power: 8.5dB` (full power: "Auth Expired", RSSI -76).
 - OTA: `docker compose run --rm stars upload sleepy-master-v5.yaml --device 192.168.1.114`. /dev/ttyACM0 disappears when the cable is replugged; re-run usbipd attach for USB.
-- Volume curve: ESPHome maps 0-100 % linearly to -49..0 dB. 60 % = -19.6 dB was far too quiet, so volume_max is
-  100 %; Nikola confirmed Volume 30 (0 dB) is right on 3V3 (2026-11-17). Recheck on 5V in the enclosure.
+- Volume: 0-100 % = -49..0 dB linear; volume_max 100 %, Volume 30 = 0 dB (Nikola, 3V3). Recheck on 5V in the case.
 
 ## Files
 
