@@ -1,2 +1,9 @@
 .idea
 tests/starrySky
+sounds
+
+# Home Assistant URL and token for Claude Code (never commit)
+.ha.env
+
+# Built firmware images (local copies)
+firmware/
